@@ -178,7 +178,8 @@ const DeadStock = () => {
             <div className="space-y-4">
               {riskItems.map((item, index) => {
                 const riskLevel = getRiskLevel(item.days_until_expiry, item.current_discount_percent);
-                const currentPrice = item.price_mrp * (1 - item.current_discount_percent / 100);
+                const priceMrp = Number(item.price_mrp) || 0;
+                const currentPrice = priceMrp * (1 - (item.current_discount_percent || 0) / 100);
                 
                 return (
                   <div 
@@ -216,7 +217,7 @@ const DeadStock = () => {
                         <div className="flex items-center gap-4">
                           <div className="text-right">
                             <div className="text-sm text-muted-foreground line-through">
-                              ₹{item.price_mrp.toFixed(2)}
+                              ₹{priceMrp.toFixed(2)}
                             </div>
                             <div className="font-semibold text-lg">
                               ₹{currentPrice.toFixed(2)}

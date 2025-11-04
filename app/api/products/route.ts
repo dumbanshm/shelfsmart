@@ -29,18 +29,61 @@ export async function GET(request: Request) {
     const queryString = queryParams.toString();
     const url = getApiUrl(`/products?${queryString}`);
 
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: API_CONFIG.headers,
-      signal: AbortSignal.timeout(API_CONFIG.timeout),
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers: API_CONFIG.headers,
+        signal: AbortSignal.timeout(API_CONFIG.timeout),
+      });
+    } catch (fetchError: any) {
+      console.error('Network error fetching products:', fetchError);
+      // Handle network errors (backend not running, connection refused, timeout, etc.)
+      const errorName = fetchError?.name || '';
+      const errorMessage = fetchError?.message || '';
+      const errorCode = fetchError?.code || '';
+      
+      if (errorName === 'AbortError' || 
+          errorCode === 'ECONNREFUSED' || 
+          errorCode === 'ENOTFOUND' ||
+          errorMessage?.includes('fetch') ||
+          errorMessage?.includes('network') ||
+          errorMessage?.includes('timeout')) {
+        return NextResponse.json(
+          { 
+            error: `Unable to connect to backend API at ${API_CONFIG.baseUrl}. Please ensure the backend server is running and accessible.` 
+          },
+          { status: 503 }
+        );
+      }
+      throw fetchError;
+    }
 
-    const data = await response.json();
-
+    // Check if response is OK before parsing JSON
     if (!response.ok) {
+      let errorMessage = 'Failed to fetch products';
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.detail || errorData.error || errorMessage;
+      } catch {
+        // If response is not JSON, use status text
+        errorMessage = response.statusText || errorMessage;
+      }
       return NextResponse.json(
-        { error: data.detail || 'Failed to fetch products' },
+        { error: errorMessage },
         { status: response.status }
+      );
+    }
+
+    // Parse JSON only after confirming response is OK
+    let data: any;
+    try {
+      data = await response.json();
+    } catch (parseError) {
+      console.error('Error parsing JSON response:', parseError);
+      return NextResponse.json(
+        { error: 'Invalid response format from backend API' },
+        { status: 500 }
       );
     }
 

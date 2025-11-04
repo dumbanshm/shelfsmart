@@ -78,15 +78,26 @@ export function useProducts(filters: ProductFilters = {}) {
         const url = queryString ? `/api/products?${queryString}` : '/api/products';
         
         const response = await fetch(url);
+        
         if (!response.ok) {
-          throw new Error('Failed to fetch products data');
+          // Try to extract error message from response
+          let errorMessage = 'Failed to fetch products data';
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.error || errorMessage;
+          } catch {
+            // If response is not JSON, use status text
+            errorMessage = response.statusText || errorMessage;
+          }
+          throw new Error(errorMessage);
         }
         
         const data = await response.json();
         setData(data);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'An error occurred');
+        const errorMessage = err instanceof Error ? err.message : 'An error occurred while fetching products';
+        setError(errorMessage);
         setData({
           products: [],
           total_items: 0,
